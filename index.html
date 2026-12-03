@@ -1,0 +1,488 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A Sunflower For You</title>
+
+<style>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    body {
+        background: #030403;
+        overflow: hidden;
+        height: 100vh;
+        width: 100vw;
+    }
+
+    canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+    }
+
+    .message {
+        position: absolute;
+        bottom: 5%;
+        width: 100%;
+        text-align: center;
+        color: #d6bd72;
+        font-family: Georgia, serif;
+        font-size: 13px;
+        letter-spacing: 4px;
+        opacity: 0;
+        pointer-events: none;
+        animation: fadeIn 3s ease 5s forwards;
+    }
+
+    @keyframes fadeIn {
+        to {
+            opacity: 0.85;
+        }
+    }
+</style>
+</head>
+
+<body>
+
+<canvas id="canvas"></canvas>
+
+<div class="message">
+    you are my sunshine.
+</div>
+
+<script>
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let W, H, scale;
+let start = performance.now();
+
+const TAU = Math.PI * 2;
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
+const characters = ".:+*x%#@";
+const points = [];
+const particles = [];
+
+const mouse = {
+    x: 0,
+    y: 0
+};
+
+// Deterministic random generator
+let seed = 42;
+
+function random() {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+}
+
+function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    W = window.innerWidth;
+    H = window.innerHeight;
+
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    scale = Math.min(W / 650, H / 850);
+}
+
+window.addEventListener("resize", resize);
+resize();
+
+function addPoint(x, y, color, size, delay, type) {
+
+    points.push({
+        x,
+        y,
+        color,
+        size,
+        delay,
+        type,
+        char: characters[
+            Math.floor(random() * characters.length)
+        ],
+        phase: random() * TAU
+    });
+}
+
+// =============================
+// STEM
+// =============================
+
+function createStem() {
+
+    for (let y = 0; y < 360; y += 3.5) {
+
+        const bend = 15 * Math.sin(y / 100);
+
+        for (let x = -9; x <= 9; x += 3) {
+
+            const light = 65 + random() * 65;
+
+            addPoint(
+                x + bend,
+                y + 35,
+                `hsl(${95 + random() * 35}, 55%, ${light / 2}%)`,
+                6,
+                0.2 + (360 - y) / 200,
+                "stem"
+            );
+        }
+    }
+}
+
+// =============================
+// LEAVES
+// =============================
+
+function createLeaf(cx, cy, angle, length, width) {
+
+    for (let x = 0; x <= length; x += 3.5) {
+
+        const shape = Math.pow(
+            Math.sin(Math.PI * x / length), 0.8
+        ) * width;
+
+        for (let y = -shape; y <= shape; y += 3.5) {
+
+            const px =
+                cx + x * Math.cos(angle)
+                - y * Math.sin(angle);
+
+            const py =
+                cy + x * Math.sin(angle)
+                + y * Math.cos(angle);
+
+            const vein = Math.abs(y) < 2.5;
+
+            const light = vein
+                ? 48
+                : 17 + random() * 22;
+
+            addPoint(
+                px,
+                py,
+                `hsl(${95 + random() * 40}, 65%, ${light}%)`,
+                6,
+                1.2 + x / length,
+                "leaf"
+            );
+        }
+    }
+}
+
+createStem();
+
+createLeaf(12, 235, -0.65, 165, 42);
+createLeaf(5, 315, Math.PI + 0.45, 145, 35);
+
+// =============================
+// SUNFLOWER PETALS
+// =============================
+
+function createPetals(count, radius, length, width, layer) {
+
+    for (let i = 0; i < count; i++) {
+
+        const angle =
+            i / count * TAU + layer * 0.13;
+
+        const petalLength =
+            length * (0.88 + random() * 0.24);
+
+        for (let u = 0; u <= 1; u += 0.023) {
+
+            const petalWidth =
+                Math.pow(Math.sin(Math.PI * u), 0.7)
+                * width;
+
+            for (
+                let v = -petalWidth;
+                v <= petalWidth;
+                v += 3.5
+            ) {
+
+                const r = radius + u * petalLength;
+
+                const curve =
+                    12 * Math.sin(u * Math.PI);
+
+                const px =
+                    Math.cos(angle) * r -
+                    Math.sin(angle) * (v + curve);
+
+                const py =
+                    Math.sin(angle) * r +
+                    Math.cos(angle) * (v + curve);
+
+                const edge =
+                    Math.abs(v) / (petalWidth || 1);
+
+                const hue =
+                    28 + u * 24 + random() * 7;
+
+                const light =
+                    35 + u * 25 +
+                    (1 - edge) * 13 +
+                    random() * 9;
+
+                addPoint(
+                    px,
+                    py,
+                    `hsl(${hue}, 95%, ${light}%)`,
+                    6,
+                    2.3 + u * 1.8 + i / count * 0.7,
+                    "petal"
+                );
+            }
+        }
+    }
+}
+
+// Multiple layers for realistic depth
+createPetals(32, 70, 140, 22, 0);
+createPetals(27, 65, 115, 19, 1);
+createPetals(23, 58, 85, 15, 2);
+
+// =============================
+// SPIRAL SUNFLOWER CENTRE
+// =============================
+
+for (let i = 0; i < 1700; i++) {
+
+    const angle = i * GOLDEN_ANGLE;
+    const radius = 2.05 * Math.sqrt(i);
+
+    const x = radius * Math.cos(angle);
+    const y = radius * Math.sin(angle);
+
+    const edge = radius / 85;
+
+    const hue = 22 + random() * 20;
+
+    const light =
+        12 + edge * 15 + random() * 20;
+
+    addPoint(
+        x,
+        y,
+        `hsl(${hue}, 75%, ${light}%)`,
+        5.5,
+        2 + edge * 0.9,
+        "seed"
+    );
+}
+
+// Golden ring around the centre
+
+for (let i = 0; i < 350; i++) {
+
+    const angle = random() * TAU;
+    const radius = 77 + random() * 10;
+
+    addPoint(
+        Math.cos(angle) * radius,
+        Math.sin(angle) * radius,
+        `hsl(${32 + random() * 15}, 90%, ${30 + random() * 30}%)`,
+        5,
+        2.8 + random() * 0.5,
+        "seed"
+    );
+}
+
+// =============================
+// FLOATING GOLDEN PARTICLES
+// =============================
+
+for (let i = 0; i < 100; i++) {
+
+    particles.push({
+        x: random(),
+        y: random(),
+        size: 0.5 + random() * 1.7,
+        speed: 0.008 + random() * 0.018,
+        phase: random() * TAU
+    });
+}
+
+function drawParticles(t) {
+
+    for (const p of particles) {
+
+        const x =
+            p.x * W + Math.sin(t * 0.4 + p.phase) * 30;
+
+        const y =
+            ((p.y - t * p.speed) % 1 + 1) % 1 * H;
+
+        const opacity =
+            (0.5 + Math.sin(t + p.phase) * 0.5) * 0.55;
+
+        ctx.globalAlpha = opacity;
+        ctx.fillStyle = "#eac66d";
+
+        ctx.beginPath();
+        ctx.arc(x, y, p.size, 0, TAU);
+        ctx.fill();
+    }
+
+    ctx.globalAlpha = 1;
+}
+
+// =============================
+// ANIMATION
+// =============================
+
+function smoothstep(x) {
+
+    x = Math.max(0, Math.min(1, x));
+
+    return x * x * (3 - 2 * x);
+}
+
+function animate(now) {
+
+    const t = (now - start) / 1000;
+
+    ctx.fillStyle = "#030403";
+    ctx.fillRect(0, 0, W, H);
+
+    const cx = W / 2;
+    const cy = H * 0.34;
+
+    // Soft golden atmospheric glow
+
+    const glow = ctx.createRadialGradient(
+        cx, cy, 0,
+        cx, cy, 280 * scale
+    );
+
+    glow.addColorStop(0, "rgba(120,75,5,0.12)");
+    glow.addColorStop(0.5, "rgba(75,45,0,0.05)");
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    drawParticles(t);
+
+    ctx.save();
+
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    const sway = Math.sin(t * 0.75) * 0.025;
+
+    ctx.rotate(sway + mouse.x * 0.025);
+
+    for (const p of points) {
+
+        const progress = smoothstep(
+            (t - p.delay) / 1.3
+        );
+
+        if (progress <= 0) continue;
+
+        let x = p.x;
+        let y = p.y;
+
+        if (p.type === "petal") {
+
+            // Petals gradually unfold
+
+            const bloom = 0.35 + progress * 0.65;
+
+            x *= bloom;
+            y *= bloom;
+
+            const wave =
+                Math.sin(t * 1.5 + p.phase) * 0.7;
+
+            x += wave;
+            y += wave;
+        }
+
+        const shimmer =
+            0.88 + Math.sin(t * 1.2 + p.phase) * 0.12;
+
+        ctx.globalAlpha = progress * shimmer;
+        ctx.fillStyle = p.color;
+
+        ctx.font = `bold ${p.size}px monospace`;
+
+        ctx.fillText(p.char, x, y);
+    }
+
+    ctx.restore();
+
+    ctx.globalAlpha = 1;
+
+    requestAnimationFrame(animate);
+}
+
+requestAnimationFrame(animate);
+
+// =============================
+// INTERACTION
+// =============================
+
+window.addEventListener("pointermove", e => {
+
+    mouse.x = e.clientX / W - 0.5;
+    mouse.y = e.clientY / H - 0.5;
+});
+
+// Click to replay blooming animation
+
+window.addEventListener("click", () => {
+
+    start = performance.now();
+
+    const message = document.querySelector(".message");
+
+    message.style.animation = "none";
+
+    void message.offsetWidth;
+
+    message.style.animation =
+        "fadeIn 3s ease 5s forwards";
+});
+
+// Press F for fullscreen
+
+window.addEventListener("keydown", e => {
+
+    if (e.key.toLowerCase() === "f") {
+
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen();
+        } else {
+            document.exitFullscreen();
+        }
+    }
+
+    if (e.code === "Space") {
+        e.preventDefault();
+        start = performance.now();
+    }
+});
+
+</script>
+
+</body>
+</html>
